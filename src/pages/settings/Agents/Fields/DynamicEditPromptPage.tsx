@@ -26,6 +26,7 @@ import type {SettingsNavigatorParamList} from '@libs/Navigation/types';
 
 import {PROMPT_MAX_AUTO_GROW_HEIGHT, PROMPT_MAX_HEIGHT_ON_KEYBOARD_OPEN_LANDSCAPE_MODE} from '@pages/settings/Agents/const';
 import scrollToMultilineInput from '@pages/settings/Agents/scrollToMultilineInput';
+import useAndroidPromptHeight from '@pages/settings/Agents/useAndroidPromptHeight';
 
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -56,10 +57,18 @@ function DynamicEditPromptPage({route, navigation}: DynamicEditPromptPageProps) 
     const [agentPrompt] = useOnyx(`${ONYXKEYS.COLLECTION.AGENT}${accountID}`);
     const scrollViewRef = useAnimatedRef<KeyboardScrollable>();
     const scrollWithKeyboard = useKeyboardDrivenScroll(scrollViewRef);
+    const {
+        promptRef,
+        maxHeight: promptMaxHeight,
+        onFocus: onPromptFocus,
+        onBlur: onPromptBlur,
+        onLayout: onPromptLayout,
+    } = useAndroidPromptHeight(scrollViewRef, isInLandscapeMode ? landscapePromptHeight : PROMPT_MAX_AUTO_GROW_HEIGHT, 'form');
     const promptTopOffsetRef = useRef(0);
     const isPromptFocusedRef = useRef(false);
     const scrollToInput = () => {
         isPromptFocusedRef.current = true;
+        onPromptFocus();
         scrollToMultilineInput(scrollWithKeyboard, shouldUseScrollableLayout, promptTopOffsetRef.current);
     };
     const backPath = useDynamicBackPath(DYNAMIC_ROUTES.AGENT_EDIT_PROMPT.path);
@@ -138,7 +147,9 @@ function DynamicEditPromptPage({route, navigation}: DynamicEditPromptPageProps) 
                                     ? StyleUtils.getHeight(PROMPT_MAX_HEIGHT_ON_KEYBOARD_OPEN_LANDSCAPE_MODE)
                                     : [isInLandscapeMode && styles.h42, !isInLandscapeMode && styles.flex1]),
                         ]}
+                        ref={promptRef}
                         onLayout={(event) => {
+                            onPromptLayout(event);
                             promptTopOffsetRef.current = event.nativeEvent.layout.y;
                             // Rotation preserves focus, so reveal the prompt again after its new layout is measured.
                             if (isPromptFocusedRef.current) {
@@ -160,13 +171,14 @@ function DynamicEditPromptPage({route, navigation}: DynamicEditPromptPageProps) 
                             multiline
                             // Keep native markdown sizing enabled across rotation so the input retains focus while its height limit changes.
                             autoGrowHeight={shouldAutoGrowPromptInput}
-                            maxAutoGrowHeight={isInLandscapeMode ? landscapePromptHeight : PROMPT_MAX_AUTO_GROW_HEIGHT}
+                            maxAutoGrowHeight={promptMaxHeight}
                             containerStyles={shouldAutoGrowPromptInput ? undefined : [styles.h100]}
                             touchableInputWrapperStyle={shouldAutoGrowPromptInput ? undefined : [styles.flex1]}
                             inputStyle={[!shouldAutoGrowPromptInput && styles.flex1, styles.textAlignVerticalTop]}
                             onFocus={scrollToInput}
                             onBlur={() => {
                                 isPromptFocusedRef.current = false;
+                                onPromptBlur();
                             }}
                         />
                     </View>

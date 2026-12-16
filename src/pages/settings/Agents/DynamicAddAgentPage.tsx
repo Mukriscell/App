@@ -55,6 +55,7 @@ import {useAnimatedRef} from 'react-native-reanimated';
 
 import {PROMPT_MAX_AUTO_GROW_HEIGHT, PROMPT_MAX_HEIGHT_ON_KEYBOARD_OPEN_LANDSCAPE_MODE} from './const';
 import scrollToMultilineInput from './scrollToMultilineInput';
+import useAndroidPromptHeight from './useAndroidPromptHeight';
 
 type DynamicAddAgentPageProps = PlatformStackScreenProps<SettingsNavigatorParamList, typeof SCREENS.SETTINGS.AGENTS.DYNAMIC_ADD>;
 
@@ -84,6 +85,13 @@ function DynamicAddAgentPage({route}: DynamicAddAgentPageProps) {
     const formRef = useRef<FormRef>(null);
     const scrollViewRef = useAnimatedRef<KeyboardScrollable>();
     const scrollWithKeyboard = useKeyboardDrivenScroll(scrollViewRef);
+    const {
+        promptRef,
+        maxHeight: promptMaxHeight,
+        onFocus: onPromptFocus,
+        onBlur: onPromptBlur,
+        onLayout: onPromptLayout,
+    } = useAndroidPromptHeight(scrollViewRef, isInLandscapeMode ? landscapePromptHeight : PROMPT_MAX_AUTO_GROW_HEIGHT, 'form');
     const availableRoleItems = getAssignableWorkspaceMemberRoleItems(translate, undefined, policy, currentUserLogin ?? '');
     // The role list is ordered for display, so the default comes from the role hierarchy instead.
     const defaultRole = POLICY_ROLE_RANKING.find((role) => availableRoleItems.some((item) => item.value === role));
@@ -234,6 +242,7 @@ function DynamicAddAgentPage({route}: DynamicAddAgentPageProps) {
     const isPromptFocusedRef = useRef(false);
     const handleInputFocus = () => {
         isPromptFocusedRef.current = true;
+        onPromptFocus();
         scrollToMultilineInput(scrollWithKeyboard, shouldUseScrollableLayout, promptTopOffsetRef.current);
     };
 
@@ -312,7 +321,9 @@ function DynamicAddAgentPage({route}: DynamicAddAgentPageProps) {
                                         ? StyleUtils.getHeight(PROMPT_MAX_HEIGHT_ON_KEYBOARD_OPEN_LANDSCAPE_MODE)
                                         : [isInLandscapeMode && styles.h42, !isInLandscapeMode && styles.flex1]),
                             ]}
+                            ref={promptRef}
                             onLayout={(event) => {
+                                onPromptLayout(event);
                                 promptTopOffsetRef.current = event.nativeEvent.layout.y;
                                 // Rotation preserves focus, so reveal the prompt again after its new layout is measured.
                                 if (isPromptFocusedRef.current) {
@@ -335,13 +346,14 @@ function DynamicAddAgentPage({route}: DynamicAddAgentPageProps) {
                                 multiline
                                 // Keep native markdown sizing enabled across rotation so the input retains focus while its height limit changes.
                                 autoGrowHeight={shouldAutoGrowPromptInput}
-                                maxAutoGrowHeight={isInLandscapeMode ? landscapePromptHeight : PROMPT_MAX_AUTO_GROW_HEIGHT}
+                                maxAutoGrowHeight={promptMaxHeight}
                                 containerStyles={shouldAutoGrowPromptInput ? undefined : [styles.h100]}
                                 touchableInputWrapperStyle={shouldAutoGrowPromptInput ? undefined : [styles.flex1]}
                                 inputStyle={[!shouldAutoGrowPromptInput && styles.flex1, styles.textAlignVerticalTop]}
                                 onFocus={handleInputFocus}
                                 onBlur={() => {
                                     isPromptFocusedRef.current = false;
+                                    onPromptBlur();
                                 }}
                             />
                         </View>

@@ -18,6 +18,7 @@ import {clearAgentPromptUpdateError, openProfilePage, updateAgentPrompt} from '@
 import {containsHtmlTag} from '@libs/ValidationUtils';
 
 import scrollToMultilineInput from '@pages/settings/Agents/scrollToMultilineInput';
+import useAndroidPromptHeight from '@pages/settings/Agents/useAndroidPromptHeight';
 
 import variables from '@styles/variables';
 
@@ -31,7 +32,7 @@ import type {AnimatedRef} from 'react-native-reanimated';
 
 import {Str} from 'expensify-common';
 import React, {useEffect, useRef, useState} from 'react';
-import {Keyboard} from 'react-native';
+import {Keyboard, View} from 'react-native';
 
 const MAX_VISIBLE_PROMPT_LINES = 15;
 const SAVED_CONFIRMATION_DURATION_MS = 2000;
@@ -54,6 +55,13 @@ function AgentAIPromptSection({accountID, parentScrollViewRef}: AgentAIPromptSec
     const [isUserInitiatedSave, setIsUserInitiatedSave] = useState(false);
     const inputRef = useRef<BaseTextInputRef>(null);
     const scrollWithKeyboard = useKeyboardDrivenScroll(parentScrollViewRef);
+    const {
+        promptRef,
+        maxHeight: promptMaxHeight,
+        onFocus: onPromptFocus,
+        onBlur: onPromptBlur,
+        onLayout: onPromptLayout,
+    } = useAndroidPromptHeight(parentScrollViewRef, variables.lineHeightNormal * MAX_VISIBLE_PROMPT_LINES, 'profile');
     const wasSavingRef = useRef(false);
     const savedConfirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isSaving = agentPrompt?.pendingAction === CONST.RED_BRICK_ROAD_PENDING_ACTION.UPDATE;
@@ -135,7 +143,10 @@ function AgentAIPromptSection({accountID, parentScrollViewRef}: AgentAIPromptSec
     };
 
     // Like scrollToEnd, as the scroll view stops at its end
-    const scrollInputIntoView = () => scrollToMultilineInput(scrollWithKeyboard, true, Number.MAX_SAFE_INTEGER);
+    const scrollInputIntoView = () => {
+        onPromptFocus();
+        scrollToMultilineInput(scrollWithKeyboard, true, Number.MAX_SAFE_INTEGER);
+    };
 
     const handleSave = () => {
         if (isSaving && isUserInitiatedSave) {
@@ -194,25 +205,31 @@ function AgentAIPromptSection({accountID, parentScrollViewRef}: AgentAIPromptSec
             titleStyles={styles.accountSettingsSectionTitle}
         >
             <OfflineWithFeedback pendingAction={agentPrompt?.pendingAction}>
-                <TextInput
-                    ref={inputRef}
-                    label={translate('profilePage.aiPromptSection.prompt')}
-                    accessibilityLabel={translate('profilePage.aiPromptSection.prompt')}
-                    type="markdown"
-                    excludedMarkdownStyles={['mentionReport']}
-                    value={draftPrompt}
-                    onChangeText={handleChangeText}
-                    onKeyPress={handleKeyPress}
-                    maxLength={CONST.AGENT_PROMPT_MAX_LENGTH}
-                    sentryLabel={CONST.SENTRY_LABEL.SETTINGS_PROFILE.AI_PROMPT}
-                    multiline
-                    autoGrowHeight
-                    maxAutoGrowHeight={variables.lineHeightNormal * MAX_VISIBLE_PROMPT_LINES}
-                    errorText={errorText}
-                    containerStyles={[styles.mb3]}
-                    testID="ai-prompt-input"
-                    onFocus={scrollInputIntoView}
-                />
+                <View
+                    ref={promptRef}
+                    onLayout={onPromptLayout}
+                >
+                    <TextInput
+                        ref={inputRef}
+                        label={translate('profilePage.aiPromptSection.prompt')}
+                        accessibilityLabel={translate('profilePage.aiPromptSection.prompt')}
+                        type="markdown"
+                        excludedMarkdownStyles={['mentionReport']}
+                        value={draftPrompt}
+                        onChangeText={handleChangeText}
+                        onKeyPress={handleKeyPress}
+                        maxLength={CONST.AGENT_PROMPT_MAX_LENGTH}
+                        sentryLabel={CONST.SENTRY_LABEL.SETTINGS_PROFILE.AI_PROMPT}
+                        multiline
+                        autoGrowHeight
+                        maxAutoGrowHeight={promptMaxHeight}
+                        errorText={errorText}
+                        containerStyles={[styles.mb3]}
+                        testID="ai-prompt-input"
+                        onFocus={scrollInputIntoView}
+                        onBlur={onPromptBlur}
+                    />
+                </View>
             </OfflineWithFeedback>
             <Text style={[styles.textMicroSupporting, styles.mt1, styles.mb5]}>{translate('workspace.rules.agentRules.disclaimer')}</Text>
             <Button
